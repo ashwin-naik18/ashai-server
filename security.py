@@ -10,14 +10,22 @@ from fastapi import Header
 from model import APIKey
 import time
 import datetime
-
+import os
 
 oAuth2_shceme = OAuth2PasswordBearer(tokenUrl="/login")
 
 
-SECRET_KEY = "ASH IS THE BEST"
-ALGORITHM = "HS256"
-EXPIRE_TIME = 30
+SECRET_KEY = os.getenv(
+    "JWT_SECRET_KEY"
+)
+
+ALGORITHM = os.getenv(
+    "ALGORITHM"
+)
+
+EXPIRE_TIME = os.getenv(
+    "EXPIRE_TIME"
+)
 
 salt = bcrypt.gensalt()
 

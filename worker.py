@@ -5,6 +5,7 @@ import uuid
 
 from redis_client import redis_client
 from redis.exceptions import ResponseError
+import os
 
 from queue_manager import store_result, acknowledge_job 
 
@@ -12,8 +13,12 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-OLLAMA_BASE_URL = "http://localhost:11434"
+OLLAMA_BASE_URL = os.getenv(
+    "OLLAMA_BASE_URL"
+)
+
 STREAM_NAME = "ashai:inference:stream"
+
 GROUP_NAME =  "ashai-workers"
 
 CONSUMER_NAME = f"{socket.gethostname()}-{uuid.uuid4().hex[:8]}"
@@ -22,6 +27,7 @@ BLOCK_MS = 5000
 
     
 PENDING_MIN_IDLE_MS = 120000
+
 CLAIM_COUNT = 1
 
 claim_cursor = "0-0"
@@ -85,7 +91,10 @@ def process_one_request():
     
     ensure_consumer_group()
     
-    job = consume_one_job()
+    job = claim_stale_job()
+    
+    if claim_stale_job is None:
+        job = consume_one_job()
     
     if job is None:
         return False
@@ -151,6 +160,28 @@ def worker_loop():
         logger.info("Worker %s stopped..", CONSUMER_NAME) 
         
         
+def claim_stale_job():
+    global claim_cursor
+    
+    result = redis_client.xautoclaim(
+        name=STREAM_NAME,
+        groupname=GROUP_NAME,
+        consumername=CONSUMER_NAME,
+        min_idle_time=PENDING_MIN_IDLE_MS,
+        start_id=claim_cursor,
+        count=CLAIM_COUNT
+    )
+    
+    claim_cursor, messages, deleted_ids = result
+    
+    if not messages:
+        return None
+    
+    stream_id, job_data = messages[0]
+    
+    return stream_id, job_data
+        
+    
 if __name__ == "__main__":
     worker_loop()           
     

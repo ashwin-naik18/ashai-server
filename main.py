@@ -7,6 +7,10 @@ from rate_limiter import check_rate_limit as redis_check_rate_limit
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from queue_manager import enqueue_job, wait_for_result
 
+from dotenv import load_dotenv
+
+load_dotenv()
+
 
 Base.metadata.create_all(bind=engine)
 
@@ -280,7 +284,7 @@ def chat(
                 detail="Too mant request. Daily API request limit exceeded."
             )
         
-        job_id = enqueue_job(request, request.model, user.user_id, api_key_id)
+        job_id = enqueue_job(request.message, request.model, user.id, api_key_id)
         
         inference_result = wait_for_result(job_id)
         
@@ -315,7 +319,10 @@ def chat(
         raise
 
     except Exception as e:
-        db.rollback()
+        
+        if db is not None:
+            db.rollback()
+            
         print(e)
         raise HTTPException(
             status_code=500,

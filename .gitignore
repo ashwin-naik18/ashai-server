@@ -1,3 +1,7 @@
 /users.db
 /__pycache__
 /.dockerignore
+.env
+*.db
+.env.postgres
+.env.docker

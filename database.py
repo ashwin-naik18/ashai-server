@@ -1,11 +1,15 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
+import os
 
 class Base(DeclarativeBase):
     pass
 
 
-database_url = "sqlite:///users.db"
+database_url = os.getenv(
+    "DATABASE_URL",
+    "sqlite:///users.db"
+)
 
 engine = create_engine(database_url)
 
