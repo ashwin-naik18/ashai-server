@@ -333,6 +333,48 @@ def chat(
     finally : 
         if db is not None:
             db.close()
+   
+            
+@app.post("/jobs", status_code=202)
+def submit_job(
+    request: ChatRequest,
+    response=Depends(api_user)
+):
+    try:
+        if request.model not in ALLOWED_MODELS:
+            raise HTTPException(
+                status_code=400,
+                detail="Bad Request"
+            )
+            
+        user = response[0]
+        api_key_id = response[1]
+                
+        result = redis_check_rate_limit(api_key_id)
+        
+        if not result["allowed"]:
+            raise HTTPException(
+                status_code=429,
+                detail="Too mant request. Daily API request limit exceeded."
+            )
+            
+        job_id = enqueue_job(request.message, request.model, user.id, api_key_id)
+        
+        return {
+            "job_id" : job_id,
+            "status" : "pending",
+            "status_url" : f"/jobs/{job_id}"
+        }
+        
+    except HTTPException:
+        raise
+    
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail="Internal Server Error"
+        )
+            
         
         
 @app.get("/usage")
@@ -348,3 +390,57 @@ def usage(
         "usage" : usage
     }
     
+
+from queue_manager import get_job_metadata, get_result
+
+@app.get("/jobs/{job_id}")
+def get_job(
+    job_id: str,
+    response=Depends(api_user)
+):
+    try:
+        meta_data = get_job_metadata(job_id)
+        
+        if not meta_data:
+            raise HTTPException(
+                status_code=404,
+                detail="Not found"
+            )
+        
+        user = response[0]
+        api_key_id = response[1]
+        
+        if meta_data.get("user_id") != str(user.id) or meta_data.get("api_key_id") != str(api_key_id):
+            raise HTTPException(
+                status_code=404,
+                detail="Chat Not found"
+            )
+            
+        if meta_data.get("status") == "pending":
+            return{
+                "job_id" : job_id,
+                "status" : "pending"
+            }
+            
+        result = get_result(job_id)
+        
+        if result is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Job result unavailable or expired"
+            )
+        
+        return {
+            "job_id" : job_id,
+            "status" : "completed",
+            "response" : result
+        }
+        
+    except HTTPException:
+        raise
+    
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail="Internal Server Error"
+        )

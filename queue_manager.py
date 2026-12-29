@@ -12,6 +12,15 @@ RESULT_TTL = 3600
 def enqueue_job(message, model, user_id, api_key_id):
     job_id = str(uuid.uuid4())
     
+    job_key = f"ashai:inference:job:{job_id}"
+    
+    meta_data = {
+        "user_id" : str(user_id),
+        "api_key_id" : str(api_key_id),
+        "model" : model,
+        "status" : "pending"
+    }
+    
     job_data = {
         "job_id" : str(job_id),
         "message" : message,
@@ -20,17 +29,26 @@ def enqueue_job(message, model, user_id, api_key_id):
         "api_key_id" : str(api_key_id)
     }
     
-    redis_client.xadd(STREAM_NAME, job_data)
-    
+    with redis_client.pipeline(transaction=True) as pipe:
+        pipe.hset(job_key, mapping = meta_data)
+        pipe.xadd(STREAM_NAME, job_data)
+        pipe.execute()
+        
     return job_id
 
 
 def store_result(job_id, response):
-    key = f"ashai:inference:result:{job_id}"
     
-    status = redis_client.set(key, response, ex=RESULT_TTL)
+    result_key = f"ashai:inference:result:{job_id}"
+    job_key = f"ashai:inference:job:{job_id}"
     
-    return bool(status)
+    with redis_client.pipeline(transaction=True) as pipe:
+        pipe.set(result_key, response, ex=RESULT_TTL)
+        pipe.hset(job_key, "status", "completed")
+        pipe.expire(job_key, RESULT_TTL)
+        results = pipe.execute()
+        
+    return bool(results[0])
 
 
 def acknowledge_job(stream_id):
@@ -41,6 +59,11 @@ def acknowledge_job(stream_id):
     )
     
     return result   
+
+def get_job_metadata(job_id):
+    job_key = f"ashai:inference:job:{job_id}"
+    
+    return redis_client.hgetall(job_key)
 
 
 def get_result(job_id):

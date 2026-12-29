@@ -1,6 +1,6 @@
 ﻿services:
   worker:
-    image: ashai-worker:v1
+    image: ashaie:v4
     build:
       context: .
     restart: unless-stopped

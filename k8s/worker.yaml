@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ashai-worker
+  namespace: ashai
+spec:
+  replicas: 5
+  selector:
+    matchLabels:
+      app: ashai-worker
+  template:
+    metadata:
+      labels:
+        app: ashai-worker
+    spec:
+      containers:
+        - name: worker
+          image: ashai:v5
+          imagePullPolicy: Never
+
+          command: ["python", "worker.py"]
+
+          env:
+            - name: REDIS_URL
+              value: redis://redis:6379/0
+
+            - name: OLLAMA_BASE_URL
+              value: http://host.docker.internal:11434
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi

@@ -1,0 +1,7 @@
+FROM ashai:v3
+
+WORKDIR /app
+
+COPY main.py queue_manager.py worker.py security.py /app/
+
+CMD ["python", "worker.py"]

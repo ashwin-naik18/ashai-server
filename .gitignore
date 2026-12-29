@@ -5,3 +5,5 @@
 *.db
 .env.postgres
 .env.docker
+.env*
+*.db

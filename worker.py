@@ -93,7 +93,7 @@ def process_one_request():
     
     job = claim_stale_job()
     
-    if claim_stale_job is None:
+    if job is None:
         job = consume_one_job()
     
     if job is None:
@@ -179,9 +179,16 @@ def claim_stale_job():
     
     stream_id, job_data = messages[0]
     
+    logger.info(
+        "Worker %s recovered job %s",
+        CONSUMER_NAME,
+        job_data["job_id"]
+    )
+    
     return stream_id, job_data
         
     
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     worker_loop()           
     

@@ -10,8 +10,6 @@ __pycache__
 venv
 env
 
-.env
-.env.*
 
 .pytest_cache
 .mypy_cache
@@ -19,7 +17,7 @@ env
 .vscode
 .idea
 
-*.db
+
 *.sqlite
 *.sqlite3
 

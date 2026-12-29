@@ -71,6 +71,8 @@ def current_user(
         
         user_id = payload.get("sub")
         
+        user_id = int(user_id)
+        
         db = session_local()
         
         response = db.query(User).filter(User.id == user_id).first()
@@ -100,12 +102,14 @@ def current_user(
     
     except Exception as e:
         print(e)
-        return{
-            "error" : f"{str(e)}"
-        }
+        raise HTTPException(
+            status_code=500,
+            detail="Internal Server Error"
+        )
         
     finally:
-        db.close()
+        if db is not None:
+            db.close()
         
         
 
